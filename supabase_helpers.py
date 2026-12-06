@@ -93,7 +93,12 @@ def push_to_supabase(order_number: str, barcode: str, events: list, courier: str
         # Postgres refuzon nje upsert qe prek te njejtin rresht 2 here ne te
         # njejten kerkese ("ON CONFLICT DO UPDATE command cannot affect row a
         # second time") -- prandaj heqim dublikatat PARA dergimit.
-        celesi = (rresht["order_number"], rresht["event_time"], rresht["status_label"])
+        # NDRYSHUAR (06/12/2026): celesi perfshin edhe status_tag. Ultra Post
+        # shpesh ka 2 rreshta me TE NJEJTEN ore (deri te sekonda) dhe te njejtin
+        # status, por me "badge" te ndryshem (p.sh. "Tranzit / U be Pickup" dhe
+        # "Tranzit / Tranzit per ne HUB" ne 16:44:37). Me pare njeri prej tyre
+        # mbishkruante tjetrin dhe klienti shihte me pak levizje se te posta.
+        celesi = (rresht["order_number"], rresht["event_time"], rresht["status_label"], rresht["status_tag"] or "")
         rreshtat_sipas_celesit[celesi] = rresht
 
     rreshtat = list(rreshtat_sipas_celesit.values())
@@ -104,7 +109,7 @@ def push_to_supabase(order_number: str, barcode: str, events: list, courier: str
         requests.post,
         url_rest("tracking_events"),
         headers=koka_http(prefer="resolution=merge-duplicates,return=minimal"),
-        params={"on_conflict": "order_number,event_time,status_label"},
+        params={"on_conflict": "order_number,event_time,status_label,status_tag"},
         json=rreshtat,
         timeout=30,
     )
