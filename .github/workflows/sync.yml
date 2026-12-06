@@ -1,25 +1,16 @@
 name: Sinkronizo Gjurmimin nga Ultra Post te Supabase
 
-# Xhirohet ne 2 menyra:
-#   1) "0 6-17 * * *"  -- skanim i SHPEJTE, 1 here ne ORE (ne minutin :00),
-#      VETEM gjate orarit 08:00-19:00 (ora e Shqiperise, UTC+2 ne kohen
-#      verore). Oret 6-17 ne UTC = 08:00-19:00 ne Shqiperi (12 xhirime/dite:
-#      08, 09, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19).
-#      KUJDES (ndryshimi i ores ne Shqiperi, fund tetori): kur Shqiperia
-#      kalon ne oren dimerore (UTC+1), kjo dritare 6-17 UTC do te behet
-#      07:00-18:00 ne Shqiperi ne vend te 08:00-19:00 -- duhet rregulluar
-#      atehere ne 7-18.
-#   2) "30 2 * * *"    -- skanim i PLOTE, 1 here ne dite (02:30 UTC =
-#      04:30 ne Shqiperi, para se te fillojne skanimet e shpejta):
-#      kalon te GJITHA pakot, per te kapur çdo pako qe skanimi i shpejte
-#      mund ta kete "harruar" (p.sh. nje pako e vjeter qe befas ndryshon).
+# KUSH E NIS (ndryshuar 08/10/2026):
+#   GitHub nuk e nis me vete me (orari "schedule" u hoq) -- ai i vononte
+#   dhe i hidhte poshte xhirimet (vetem ~3 ne dite ne vend te 12).
+#   Tani e nis SUPABASE (pg_cron, puna "snep-sinkronizimi-cdo-ore",
+#   funksioni public.sinkronizimi_orar), sipas ores LOKALE te Shqiperise:
+#     08:00-19:00 -> skanim i SHPEJTE çdo ore
+#     04:00       -> skanim i PLOTE (full_scan = true)
+#   Nderrimi i ores (tetor/mars) rregullohet vete.
 # Mund te xhirohet edhe manualisht nga skeda "Actions" (buton "Run
-# workflow"), ne cdo kohe (pa kufizim orari) -- me mundesi per te zgjedhur
-# skanim te plote nga kutia e checkbox-it.
+# workflow"), ne cdo kohe -- me mundesi per skanim te plote.
 on:
-  schedule:
-    - cron: "0 6-17 * * *"
-    - cron: "30 2 * * *"
   workflow_dispatch:
     inputs:
       full_scan:
@@ -70,7 +61,7 @@ jobs:
           ULTRA_PASSWORD: ${{ secrets.ULTRA_PASSWORD }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          FULL_SCAN: ${{ (github.event.schedule == '30 2 * * *' || github.event.inputs.full_scan == 'true') && '1' || '' }}
+          FULL_SCAN: ${{ (github.event.inputs.full_scan == 'true') && '1' || '' }}
           # SHTUAR (25/09/2026): njesoj si sync-postman.yml -- pa kete,
           # print()-et grumbullohen dhe s'shfaqen ne log ne kohe reale,
           # duke e bere run-in te "dukej" i ngecur edhe kur po punonte mire.
