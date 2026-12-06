@@ -83,6 +83,7 @@ from datetime import datetime, timezone
 import requests
 from selenium import webdriver
 from selenium.webdriver.common.by import By
+from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.common.exceptions import (
@@ -245,29 +246,41 @@ def login_to_postman(username: str, password: str, headless: bool = True):
         fusha_username.send_keys(username)
         fusha_fjalekalim.send_keys(password)
 
-        # Butoni i login-it -- ZBULUAR (25/09/2026, nga 2 raunde inspektimi
-        # direkt te DOM-i): faqja ka DY elemente qe permbajne tekstin "Kyçu"
-        # -- njeri eshte nje buton/link NE KRYE te faqes, class="ant-dropdown-
-        # link" (thjesht navigim drejt /login, PA lidhje me formularin), dhe
-        # VETEM tjetri (poshte fushave, pas "Rikthe fjalëkalimin") eshte
-        # butoni i VERTETE qe dorezon formularin, class permban "loginButton".
-        # DY GABIME te renditura qe i hasem:
-        #   1) Kerkimi sipas TEKSTIT ("contains(., 'Kyçu')") gjente GABIMISHT
-        #      te parin (elementi i pare ne renditjen e dokumentit).
-        #   2) Kerkimi sipas "type='submit'" DUKEJ i sigurt (e pame nje here
-        #      keshtu ne inspektim), por atributi "type" i butonit te
-        #      vertete NDRYSHON mes "button"/"submit" varesisht momentit te
-        #      "hidratimit" te faqes (sjellje e vete Ant Design) -- pra s'eshte
-        #      i qendrueshem per Selenium.
-        # Zgjidhja PERFUNDIMTARE: identifikojme butonin nga KLASA e tij
-        # "loginButton", qe eshte konstante dhe UNIKE ne faqe (e konfirmuar
-        # 2 here permes inspektimit live te DOM-it).
-        butoni_kycu = wait.until(EC.element_to_be_clickable(
-            (By.CSS_SELECTOR, "button.loginButton")
-        ))
-        butoni_kycu.click()
+        # Butoni i login-it. NDRYSHUAR (04/12/2026): rreth 26/11/2026 Postman
+        # e ridizajnoi faqen e login-it (s'perdor me Ant Design) -- butoni
+        # i vjeter "button.loginButton" S'EKZISTON me, prandaj çdo skanim
+        # deshtonte ketu. Tani kerkojme butonin ne menyre qe s'varet nga
+        # dizajni: (1) butoni submit BRENDA te njejtit formular me fushen e
+        # fjalekalimit, (2) butoni i vjeter "loginButton" (nese rikthehet),
+        # (3) çdo buton me tekstin "Kyçu" -- dhe nese asnje s'gjendet,
+        # (4) shtypim Enter ne fushen e fjalekalimit (dorezon formularin).
+        butoni_kycu = None
+        try:
+            formulari = fusha_fjalekalim.find_element(By.XPATH, "./ancestor::form[1]")
+            # Se pari butoni "submit", pastaj ai me tekstin "Kyçu" -- JO thjesht
+            # butoni i pare, sepse fusha e fjalekalimit mund te kete nje buton
+            # "shfaq fjalekalimin" (syri) para butonit te login-it.
+            kandidatet = (formulari.find_elements(By.CSS_SELECTOR, "button[type='submit']")
+                          + formulari.find_elements(By.XPATH, ".//button[normalize-space(.)='Kyçu']"))
+            butoni_kycu = next((b for b in kandidatet if b.is_displayed() and b.is_enabled()), None)
+        except Exception:
+            butoni_kycu = None
+        if butoni_kycu is None:
+            for sel in ("button.loginButton", "//button[normalize-space(.)='Kyçu']"):
+                by = By.XPATH if sel.startswith("//") else By.CSS_SELECTOR
+                gjetur = [b for b in driver.find_elements(by, sel) if b.is_displayed() and b.is_enabled()]
+                if gjetur:
+                    butoni_kycu = gjetur[-1]
+                    break
 
-        wait.until(EC.url_contains(URL_DASHBOARD_PJESE))
+        if butoni_kycu is not None:
+            driver.execute_script("arguments[0].click();", butoni_kycu)
+        else:
+            fusha_fjalekalim.send_keys(Keys.ENTER)
+
+        # Login-i ka sukses kur faqja largohet nga /login (me pare kontrollonim
+        # vetem /dashboard -- por pas ridizajnit faqja e pare mund te jete tjeter).
+        wait.until(lambda d: "/login" not in d.current_url)
     except TimeoutException:
         print("  -> DESHTOI: login-i s'perfundoi (fushat e login-it, butoni, ose /dashboard).")
         _ruaj_debug(driver, "00_login_deshtoi")
