@@ -312,12 +312,42 @@ def find_and_open_parcel_by_order_number(driver, order_number: str):
     return barcode_gjetur
 
 
+
+def _shfaq_te_gjithe_historikun(driver, max_klikime: int = 30):
+    """
+    SHTUAR (06/12/2026): portali i Ultra Post shfaq vetem 10 levizjet e para
+    te "Gjurmimit"; te tjerat ngarkohen me butonin "Show More"
+    (#histories-load-more-btn), 10 e nga 10, dhe butoni fshihet kur s'ka me.
+    Me pare lexonim vetem 10 te parat -- pakot me shume levizje dilnin te
+    cunguara te faqja e klientit. Tani e klikojme derisa te zhduket.
+    """
+    time.sleep(0.7)  # butoni shfaqet pak pas rreshtave te pare
+    for _ in range(max_klikime):
+        butonat = [b for b in driver.find_elements(By.ID, "histories-load-more-btn") if b.is_displayed()]
+        if not butonat:
+            return
+        para = len(driver.find_elements(By.CSS_SELECTOR, SEL_RRESHTAT))
+        try:
+            driver.execute_script("arguments[0].click();", butonat[0])
+        except Exception:
+            return
+        # prit derisa te shtohen rreshta te rinj (ose butoni te zhduket)
+        for _ in range(40):
+            time.sleep(0.25)
+            pas = len(driver.find_elements(By.CSS_SELECTOR, SEL_RRESHTAT))
+            ende = [b for b in driver.find_elements(By.ID, "histories-load-more-btn") if b.is_displayed()]
+            if pas > para or not ende:
+                break
+        else:
+            return  # s'u ngarkua asgje e re -- mos ngec ketu
+
 def get_tracking_events(driver):
     """
     Supozon qe jemi TASHME tek faqja/modali i pakos (thirrni
     find_and_open_parcel_by_order_number me pare). Nxjerr VETEM linjen
     kohore te gjurmimit -- kurre emrin, telefonin, apo vleren e klientit.
     """
+    _shfaq_te_gjithe_historikun(driver)
     rreshtat = driver.find_elements(By.CSS_SELECTOR, SEL_RRESHTAT)
 
     ngjarjet = []
